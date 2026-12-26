@@ -22,6 +22,27 @@ uv sync
 uv run streamlit run src/trading_agent/ui/app.py
 ```
 
+### Streamlit Community Cloud
+
+The repository has root and project `requirements.txt` files because Streamlit Cloud
+may use requirements found outside a nested UV project.
+
+1. Deploy the repository and set the main file to `trading-agent/src/trading_agent/ui/app.py`.
+2. In Streamlit Cloud, open **Manage app -> Settings -> Secrets** and add the
+   values needed by the app, for example:
+
+```toml
+GROQ_API_KEY = "..."
+GROQ_MODEL = "openai/gpt-oss-120b"
+TAVILY_API_KEY = "..."
+QDRANT_URL = ""
+TRADING_MODE = "paper"
+NSE_MCP_CM_URL = "https://mcp.nseindia.in/cmmkt/mcp"
+NSE_MCP_BHAVCOPY_URL = "https://mcp.nseindia.in/bhavcopy/cm/mcp"
+```
+
+Do not commit `.env` or real API keys.
+
 Add provider keys to `.env` only for features you want to enable. The app has deterministic demo fallbacks when keys or network access are unavailable.
 
 Configuration keys:

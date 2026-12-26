@@ -1,10 +1,19 @@
 import sys
+import os
 from pathlib import Path
 
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
+
+# Streamlit Community Cloud secrets are not automatically exposed as environment variables.
+try:
+    for key, value in st.secrets.items():
+        if isinstance(value, (str, int, float)):
+            os.environ[key.upper()] = str(value)
+except Exception:
+    pass
 
 from trading_agent.graph.workflow import build_workflow
 
