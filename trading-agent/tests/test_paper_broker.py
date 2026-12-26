@@ -1,6 +1,7 @@
 from trading_agent.brokers.paper import PaperBroker
 from trading_agent.domain.models import AgentDecision, Action
 from trading_agent.graph.workflow import _parse_decision, _performance_confidence
+from trading_agent.data.symbol_search import _cosine, _embedding, _normalize
 
 
 def test_paper_broker_does_not_report_a_real_order():
@@ -47,3 +48,8 @@ def test_confidence_uses_share_performance_and_is_not_fixed():
     assert bullish != bearish
     assert 0 <= bullish <= 1
     assert 0 <= bearish <= 1
+
+
+def test_symbol_embedding_normalization_and_similarity():
+    assert _normalize("Reliance Industries Ltd.") == "reliance industries ltd"
+    assert _cosine(_embedding("reliance"), _embedding("reliance industries")) > 0.3

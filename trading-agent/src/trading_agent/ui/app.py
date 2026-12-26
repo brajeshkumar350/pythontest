@@ -16,6 +16,7 @@ except Exception:
     pass
 
 from trading_agent.graph.workflow import build_workflow
+from trading_agent.data.symbol_search import search_symbols
 
 st.set_page_config(page_title="India Trading Agent", page_icon="IN", layout="centered")
 
@@ -32,11 +33,30 @@ st.markdown(
 st.title("India Trading Agent")
 st.caption("LangGraph orchestration · Groq analysis · NSE MCP market data")
 
-col_symbol, col_run = st.columns([3, 1], vertical_alignment="bottom")
-with col_symbol:
-    symbol = st.text_input("NSE symbol", "RELIANCE").strip().upper()
-with col_run:
-    run = st.button("Analyze", type="primary", use_container_width=True)
+search_col, find_col = st.columns([3, 1], vertical_alignment="bottom")
+with search_col:
+    search_text = st.text_input("Search share name or symbol", "Reliance").strip()
+with find_col:
+    find = st.button("Find", use_container_width=True)
+
+if "symbol_matches" not in st.session_state:
+    st.session_state.symbol_matches = []
+
+if find:
+    with st.spinner("Finding similar shares..."):
+        st.session_state.symbol_matches = search_symbols(search_text)
+
+if st.session_state.symbol_matches:
+    labels = [
+        f"{match['symbol']} — {match['name']} ({match['score']:.0%})"
+        for match in st.session_state.symbol_matches
+    ]
+    selected = st.selectbox("Closest matches", labels)
+    symbol = selected.split(" — ", 1)[0]
+else:
+    symbol = search_text.upper()
+
+run = st.button("Analyze", type="primary", use_container_width=True)
 
 st.caption("Paper/research mode only · no real orders")
 
