@@ -53,6 +53,7 @@ if run:
         confidence = float(decision.get("confidence", 0))
         price = snapshot.get("last_price")
         change = snapshot.get("change_percent")
+        confidence_label = "Not scored" if confidence <= 0 else f"{confidence:.0%}"
 
         action_color = {"BUY": "#138a56", "SELL": "#c73e3a", "HOLD": "#5c677d"}[action]
         st.markdown(
@@ -60,7 +61,7 @@ if run:
             <div style="display:flex; gap:8px; align-items:center; margin:12px 0 8px;">
               <span style="font-size:28px; color:{action_color}; font-weight:700;">{action}</span>
               <span style="color:#5c677d;">{symbol}</span>
-              <span style="margin-left:auto; color:#5c677d;">{confidence:.0%} confidence</span>
+              <span style="margin-left:auto; color:#5c677d;">{confidence_label} confidence</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -68,7 +69,7 @@ if run:
 
         m1, m2, m3, m4, m5 = st.columns(5)
         m1.metric("Decision", action)
-        m2.metric("Confidence", f"{confidence:.0%}")
+        m2.metric("Confidence", confidence_label)
         m3.metric("LTP", "—" if price is None else f"{price:,.2f}")
         m4.metric("Change", "—" if change is None else f"{change:+.2f}%")
         m5.metric("Mode", "Paper")

@@ -56,8 +56,8 @@ def _parse_decision(text: str) -> tuple[Action, float, str]:
     return Action.HOLD, 0.0, "No explicit, valid decision was returned; defaulting to HOLD."
 
 
-def _performance_confidence(snapshot: dict, action: Action, llm_confidence: float) -> float:
-    """Blend a share-performance score with the model's calibrated confidence."""
+def _performance_confidence(snapshot: dict, action: Action, llm_confidence: float = 0.0) -> float:
+    """Calculate confidence from share performance; LLM confidence is diagnostic only."""
     day = snapshot.get("day_change")
     month = snapshot.get("30_day_change_pct")
     range_position = snapshot.get("52_week_range_position_pct")
@@ -98,7 +98,8 @@ def _performance_confidence(snapshot: dict, action: Action, llm_confidence: floa
 
     if not metrics and not isinstance(range_position, (int, float)):
         performance = 0.0
-    return round(max(0.0, min(1.0, performance * 0.70 + llm_confidence * 0.30)), 2)
+    del llm_confidence
+    return round(max(0.0, min(1.0, performance)), 2)
 
 
 def build_workflow():

@@ -45,5 +45,5 @@ def test_confidence_uses_share_performance_and_is_not_fixed():
     }
     bearish = _performance_confidence(bearish_snapshot, Action.SELL, 0.35)
     assert bullish != bearish
-    assert bullish > 0.35
-    assert bearish > 0.35
+    assert 0 <= bullish <= 1
+    assert 0 <= bearish <= 1
