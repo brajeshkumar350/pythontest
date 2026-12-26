@@ -23,3 +23,9 @@ def test_decision_parser_reads_explicit_json():
     assert action is Action.SELL
     assert confidence == 0.72
     assert rationale == "Weak breadth."
+
+
+def test_explicit_action_without_confidence_has_no_fixed_confidence():
+    action, confidence, _ = _parse_decision("Final action: BUY")
+    assert action is Action.BUY
+    assert confidence == 0

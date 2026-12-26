@@ -34,7 +34,12 @@ def _parse_decision(text: str) -> tuple[Action, float, str]:
         action = str(payload.get("action", "")).upper()
         if action in {"BUY", "SELL", "HOLD"}:
             try:
-                confidence = float(payload.get("confidence", 0))
+                if "confidence" not in payload:
+                    confidence = 0
+                elif isinstance(payload["confidence"], bool):
+                    confidence = 0
+                else:
+                    confidence = float(payload["confidence"])
             except (TypeError, ValueError):
                 confidence = 0
             confidence = max(0.0, min(1.0, confidence))
@@ -47,7 +52,7 @@ def _parse_decision(text: str) -> tuple[Action, float, str]:
         flags=re.IGNORECASE,
     )
     if match:
-        return Action(match.group(1).upper()), 0.35, "Explicit final action detected."
+        return Action(match.group(1).upper()), 0.0, "Action label found, but no model confidence was provided."
     return Action.HOLD, 0.0, "No explicit, valid decision was returned; defaulting to HOLD."
 
 
@@ -57,7 +62,22 @@ def build_workflow():
 
     def market(state: AgentState) -> AgentState:
         snapshot = nse.get_quote(state["symbol"])
-        return {"snapshot": snapshot.model_dump()}
+        snapshot_data = snapshot.model_dump()
+        raw = snapshot_data.get("raw", {})
+        stock = raw.get("stock", raw) if isinstance(raw, dict) else {}
+        if isinstance(stock, dict):
+            last = stock.get("lastTradedPrice")
+            low = stock.get("fiftyTwoWeekLow")
+            high = stock.get("fiftyTwoWeekHigh")
+            if all(isinstance(value, (int, float)) for value in (last, low, high)) and high > low:
+                snapshot_data["52_week_range_position_pct"] = round((last - low) / (high - low) * 100, 2)
+            snapshot_data["30_day_change_pct"] = stock.get("perChange30d")
+            snapshot_data["day_change"] = stock.get("change")
+            snapshot_data["volume"] = stock.get("volume")
+            snapshot_data["open"] = stock.get("openPrice")
+            snapshot_data["high"] = stock.get("highPrice")
+            snapshot_data["low"] = stock.get("lowPrice")
+        return {"snapshot": snapshot_data}
 
     def research(state: AgentState) -> AgentState:
         return {"research": tavily_search(f"{state['symbol']} NSE latest news fundamentals")}
@@ -71,9 +91,13 @@ def build_workflow():
             f"Snapshot: {state.get('snapshot')}\n"
             f"Research: {state.get('research')}\n"
             f"Memory: {state.get('memories')}\n"
+            "Assess the comparative evidence in the snapshot: day change, 30-day change, "
+            "52-week range position, volume, open/high/low, research, and memory. "
+            "Calibrate confidence for this share from 0.0 to 1.0: use low confidence when "
+            "evidence is stale or conflicting, higher only for consistent supporting evidence. "
+            "Do not use a default percentage or copy a prior answer. "
             "Do not claim to execute trades. Return exactly one JSON object and no prose: "
-            '{"action":"BUY|SELL|HOLD","confidence":0.0,"rationale":"one concise sentence"}. '
-            "Use HOLD when evidence is weak or uncertain. Confidence is 0.0 to 1.0."
+            '{"action":"BUY|SELL|HOLD","confidence":0.0,"rationale":"one concise sentence"}.'
         )
         return {"analysis": groq_analysis(prompt)}
 
