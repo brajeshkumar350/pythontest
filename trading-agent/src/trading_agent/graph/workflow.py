@@ -126,7 +126,7 @@ def build_workflow():
         return {"snapshot": snapshot_data}
 
     def research(state: AgentState) -> AgentState:
-        return {"research": tavily_search(f"{state['symbol']} NSE latest news fundamentals")}
+        return {"research": tavily_search(f"{state['symbol']} NSE share stock company latest news")}
 
     def retrieve(state: AgentState) -> AgentState:
         return {"memories": memory.search(state["symbol"])}

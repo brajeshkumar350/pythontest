@@ -73,6 +73,8 @@ if run:
         confidence = float(decision.get("confidence", 0))
         price = snapshot.get("last_price")
         change = snapshot.get("change_percent")
+        month_change = snapshot.get("30_day_change_pct")
+        range_position = snapshot.get("52_week_range_position_pct")
         confidence_label = "Not scored" if confidence <= 0 else f"{confidence:.0%}"
 
         action_color = {"BUY": "#138a56", "SELL": "#c73e3a", "HOLD": "#5c677d"}[action]
@@ -96,6 +98,39 @@ if run:
 
         rationale = decision.get("rationale", "No rationale was returned.")
         st.write(rationale)
+
+        p1, p2 = st.columns(2)
+        with p1:
+            st.subheader("30-day performance")
+            if month_change is None:
+                st.caption("Not provided by the market source.")
+            else:
+                st.metric("30-day change", f"{float(month_change):+.2f}%")
+                st.progress(min(1.0, max(0.0, (float(month_change) + 20) / 40)))
+        with p2:
+            st.subheader("52-week position")
+            if range_position is None:
+                st.caption("Not provided by the market source.")
+            else:
+                st.metric("Range position", f"{float(range_position):.0f}%")
+                st.progress(min(1.0, max(0.0, float(range_position) / 100)))
+
+        st.subheader("Latest share news")
+        news = result.get("research", [])
+        usable_news = [item for item in news if item.get("title") and item.get("title") != "Research disabled"]
+        if not usable_news:
+            st.caption("No share-specific news returned.")
+        else:
+            for item in usable_news[:3]:
+                title = item.get("title", "Untitled")
+                content = item.get("content", "")
+                url = item.get("url", "")
+                if url:
+                    st.markdown(f"- [{title}]({url})")
+                else:
+                    st.markdown(f"- {title}")
+                if content:
+                    st.caption(content[:220])
 
         with st.expander("Data source"):
             st.caption(snapshot.get("source", "Unknown"))
