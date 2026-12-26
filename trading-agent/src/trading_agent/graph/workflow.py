@@ -1,3 +1,5 @@
+import json
+import re
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -16,6 +18,37 @@ class AgentState(TypedDict, total=False):
     memories: list[str]
     analysis: str
     decision: dict
+
+
+def _parse_decision(text: str) -> tuple[Action, float, str]:
+    """Parse only an explicit JSON decision or final-action label."""
+    if not text or text.startswith(("Groq not configured", "Groq analysis unavailable")):
+        return Action.HOLD, 0.0, "LLM decision unavailable; defaulting to HOLD."
+
+    candidates = re.findall(r"\{[^{}]*\}", text, flags=re.DOTALL)
+    for candidate in reversed(candidates):
+        try:
+            payload = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        action = str(payload.get("action", "")).upper()
+        if action in {"BUY", "SELL", "HOLD"}:
+            try:
+                confidence = float(payload.get("confidence", 0))
+            except (TypeError, ValueError):
+                confidence = 0
+            confidence = max(0.0, min(1.0, confidence))
+            rationale = str(payload.get("rationale", "")).strip()
+            return Action(action), confidence, rationale or "No rationale provided."
+
+    match = re.search(
+        r"(?:final\s+)?(?:action|decision)\s*[:=]\s*(BUY|SELL|HOLD)\b",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        return Action(match.group(1).upper()), 0.35, "Explicit final action detected."
+    return Action.HOLD, 0.0, "No explicit, valid decision was returned; defaulting to HOLD."
 
 
 def build_workflow():
@@ -38,23 +71,19 @@ def build_workflow():
             f"Snapshot: {state.get('snapshot')}\n"
             f"Research: {state.get('research')}\n"
             f"Memory: {state.get('memories')}\n"
-            "Provide concise factors and clearly state uncertainty. "
-            "Do not claim to execute trades."
+            "Do not claim to execute trades. Return exactly one JSON object and no prose: "
+            '{"action":"BUY|SELL|HOLD","confidence":0.0,"rationale":"one concise sentence"}. '
+            "Use HOLD when evidence is weak or uncertain. Confidence is 0.0 to 1.0."
         )
         return {"analysis": groq_analysis(prompt)}
 
     def risk_gate(state: AgentState) -> AgentState:
-        text = state.get("analysis", "").lower()
-        action = Action.HOLD
-        if "buy" in text and "no" not in text[:20]:
-            action = Action.BUY
-        elif "sell" in text and "no" not in text[:20]:
-            action = Action.SELL
+        action, confidence, rationale = _parse_decision(state.get("analysis", ""))
         decision = AgentDecision(
             action=action,
-            confidence=0.35,
-            rationale=state.get("analysis", ""),
-            risk_notes=["Default HOLD unless evidence is strong.", "No real order will be placed."],
+            confidence=confidence,
+            rationale=rationale,
+            risk_notes=["Default is HOLD when the model or evidence is not explicit.", "No real order will be placed."],
         )
         return {"decision": decision.model_dump(mode="json")}
 
