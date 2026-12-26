@@ -1,6 +1,6 @@
 from trading_agent.brokers.paper import PaperBroker
 from trading_agent.domain.models import AgentDecision, Action
-from trading_agent.graph.workflow import _parse_decision
+from trading_agent.graph.workflow import _parse_decision, _performance_confidence
 
 
 def test_paper_broker_does_not_report_a_real_order():
@@ -29,3 +29,21 @@ def test_explicit_action_without_confidence_has_no_fixed_confidence():
     action, confidence, _ = _parse_decision("Final action: BUY")
     assert action is Action.BUY
     assert confidence == 0
+
+
+def test_confidence_uses_share_performance_and_is_not_fixed():
+    snapshot = {
+        "day_change": 2.5,
+        "30_day_change_pct": 8.0,
+        "52_week_range_position_pct": 72,
+    }
+    bullish = _performance_confidence(snapshot, Action.BUY, 0.35)
+    bearish_snapshot = {
+        "day_change": -2.5,
+        "30_day_change_pct": -8.0,
+        "52_week_range_position_pct": 28,
+    }
+    bearish = _performance_confidence(bearish_snapshot, Action.SELL, 0.35)
+    assert bullish != bearish
+    assert bullish > 0.35
+    assert bearish > 0.35

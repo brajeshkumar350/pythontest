@@ -56,6 +56,51 @@ def _parse_decision(text: str) -> tuple[Action, float, str]:
     return Action.HOLD, 0.0, "No explicit, valid decision was returned; defaulting to HOLD."
 
 
+def _performance_confidence(snapshot: dict, action: Action, llm_confidence: float) -> float:
+    """Blend a share-performance score with the model's calibrated confidence."""
+    day = snapshot.get("day_change")
+    month = snapshot.get("30_day_change_pct")
+    range_position = snapshot.get("52_week_range_position_pct")
+
+    metrics: list[tuple[float, float]] = []
+    if isinstance(day, (int, float)):
+        metrics.append((float(day), 0.55))
+    if isinstance(month, (int, float)):
+        metrics.append((float(month), 0.30))
+
+    if action in (Action.BUY, Action.SELL):
+        direction = 1 if action is Action.BUY else -1
+        values = []
+        weights = []
+        if isinstance(day, (int, float)):
+            values.append(max(0.0, min(1.0, 0.5 + direction * float(day) / 10)))
+            weights.append(0.45)
+        if isinstance(month, (int, float)):
+            values.append(max(0.0, min(1.0, 0.5 + direction * float(month) / 30)))
+            weights.append(0.35)
+        if isinstance(range_position, (int, float)):
+            position = float(range_position)
+            if action is Action.BUY:
+                suitability = 1 - abs(position - 70) / 70
+            else:
+                suitability = 1 - abs(position - 30) / 30
+            values.append(max(0.0, min(1.0, suitability)))
+            weights.append(0.20)
+        performance = sum(v * w for v, w in zip(values, weights)) / sum(weights) if weights else 0.0
+    else:
+        numeric = [float(v) for v, _ in metrics]
+        if len(numeric) >= 2:
+            performance = 1 - min(1.0, abs(numeric[0] - numeric[1]) / 20)
+        elif numeric:
+            performance = 0.5
+        else:
+            performance = 0.0
+
+    if not metrics and not isinstance(range_position, (int, float)):
+        performance = 0.0
+    return round(max(0.0, min(1.0, performance * 0.70 + llm_confidence * 0.30)), 2)
+
+
 def build_workflow():
     nse = NSEClient()
     memory = VectorMemory()
@@ -102,7 +147,8 @@ def build_workflow():
         return {"analysis": groq_analysis(prompt)}
 
     def risk_gate(state: AgentState) -> AgentState:
-        action, confidence, rationale = _parse_decision(state.get("analysis", ""))
+        action, llm_confidence, rationale = _parse_decision(state.get("analysis", ""))
+        confidence = _performance_confidence(state.get("snapshot", {}), action, llm_confidence)
         decision = AgentDecision(
             action=action,
             confidence=confidence,
