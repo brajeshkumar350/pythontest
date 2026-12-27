@@ -23,10 +23,15 @@ class NSEClient:
             stock = payload.get("stock", payload)
             if not isinstance(stock, dict):
                 raise ValueError("Unexpected NSE MCP quote structure")
+            last_price = stock.get("lastTradedPrice")
+            pre_close = stock.get("preClosePrice")
+            change_percent = stock.get("perChange")
+            if change_percent is None and isinstance(last_price, (int, float)) and isinstance(pre_close, (int, float)) and pre_close:
+                change_percent = ((last_price - pre_close) / pre_close) * 100
             return MarketSnapshot(
                 symbol=stock.get("symbol", symbol.upper()),
-                last_price=stock.get("lastTradedPrice"),
-                change_percent=stock.get("perChange"),
+                last_price=last_price,
+                change_percent=change_percent,
                 source="NSE CM MCP (1-3 minute delayed; educational/research)",
                 raw=payload,
             )

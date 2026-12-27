@@ -16,6 +16,7 @@ def tavily_search(query: str) -> list[dict[str, str]]:
             query=query,
             max_results=3,
             include_answer=False,
+            topic="news",
         )
         return [
             {
