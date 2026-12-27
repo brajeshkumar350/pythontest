@@ -17,6 +17,7 @@ except Exception:
 
 from trading_agent.graph.workflow import build_workflow
 from trading_agent.data.symbol_search import search_symbols
+from trading_agent.alerts.sms import news_fingerprint, send_news_sms
 
 st.set_page_config(page_title="India Trading Agent", page_icon="IN", layout="centered")
 
@@ -57,6 +58,11 @@ else:
     symbol = search_text.upper()
 
 run = st.button("Analyze", type="primary", use_container_width=True)
+send_news_alert = st.checkbox(
+    "Send SMS if share news is found",
+    value=False,
+    help="Requires configured Twilio credentials. SMS delivery may be charged.",
+)
 
 st.caption("Paper/research mode only · no real orders")
 
@@ -131,6 +137,17 @@ if run:
                     st.markdown(f"- {title}")
                 if content:
                     st.caption(content[:220])
+
+        if send_news_alert and usable_news:
+            fingerprint = news_fingerprint(symbol, usable_news)
+            alerted_key = f"news_alerted_{symbol}"
+            if st.session_state.get(alerted_key) != fingerprint:
+                sms_result = send_news_sms(symbol, usable_news)
+                if sms_result.get("sent"):
+                    st.session_state[alerted_key] = fingerprint
+                    st.success("SMS news alert sent.")
+                else:
+                    st.warning(f"SMS alert not sent: {sms_result.get('reason', 'Unknown reason')}")
 
         with st.expander("Data source"):
             st.caption(snapshot.get("source", "Unknown"))

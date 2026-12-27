@@ -2,6 +2,7 @@ from trading_agent.brokers.paper import PaperBroker
 from trading_agent.domain.models import AgentDecision, Action
 from trading_agent.graph.workflow import _parse_decision, _performance_confidence
 from trading_agent.data.symbol_search import _cosine, _embedding, _normalize
+from trading_agent.alerts.sms import news_fingerprint
 
 
 def test_paper_broker_does_not_report_a_real_order():
@@ -53,3 +54,9 @@ def test_confidence_uses_share_performance_and_is_not_fixed():
 def test_symbol_embedding_normalization_and_similarity():
     assert _normalize("Reliance Industries Ltd.") == "reliance industries ltd"
     assert _cosine(_embedding("reliance"), _embedding("reliance industries")) > 0.3
+
+
+def test_news_fingerprint_changes_with_news():
+    one = [{"title": "First", "url": "https://example.com/1"}]
+    two = [{"title": "Second", "url": "https://example.com/2"}]
+    assert news_fingerprint("INFY", one) != news_fingerprint("INFY", two)

@@ -8,6 +8,10 @@ wheels/
 
 # Local environment secrets
 /trading-agent/.env
+/trading-agent/.streamlit/secrets.toml
+**/.env
+!**/.env.example
+!**/.env.template
 
 # Virtual environments
 .venv

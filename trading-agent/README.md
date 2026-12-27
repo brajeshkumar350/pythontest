@@ -41,7 +41,10 @@ NSE_MCP_CM_URL = "https://mcp.nseindia.in/cmmkt/mcp"
 NSE_MCP_BHAVCOPY_URL = "https://mcp.nseindia.in/bhavcopy/cm/mcp"
 ```
 
-Do not commit `.env` or real API keys.
+Do not commit `.env`, `.streamlit/secrets.toml`, or real API keys.
+A commit-safe TOML template is available at
+`.streamlit/secrets.toml.example`; copy it to
+`.streamlit/secrets.toml` for local Streamlit use.
 
 Add provider keys to `.env` only for features you want to enable. The app has deterministic demo fallbacks when keys or network access are unavailable.
 
